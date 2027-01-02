@@ -8,7 +8,7 @@ use std::panic;
 use std::path::PathBuf;
 use std::process;
 // use std::sync::{Arc, Mutex};
-// use std::thread;
+use std::thread;
 use std::time::Duration;
 
 mod locker;
@@ -173,19 +173,20 @@ fn check_mqtt(client: mqtt::AsyncClient, lockers: &HashMap<String, Box<dyn Locke
     }
 }
 
-// fn door_heartbeat(client: mqtt::AsyncClient, args: &CliArgs) {
-//     let prefix = args.get_prefix();
-//     let heartbeat = format!("{prefix}/heartbeat");
-//     loop {
-//         let msg = mqtt::Message::new(heartbeat.clone(), "{}", mqtt::QOS_1);
-//         if let Err(err) = client.publish(msg).wait() {
-//             println!("Couldn't publish heartbeat?! {}", err);
-//         } else {
-//             println!("Published a new heartbeat");
-//         }
-//         thread::sleep(Duration::from_secs(15));
-//     }
-// }
+fn locker_heartbeat(client: mqtt::AsyncClient, locker_ids: Vec<String>) {
+    loop {
+        for locker_id in &locker_ids {
+            let heartbeat = format!("gk/{locker_id}/heartbeat");
+            let msg = mqtt::Message::new(heartbeat.clone(), "{}", mqtt::QOS_1);
+            if let Err(err) = client.publish(msg).wait() {
+                println!("Couldn't publish heartbeat?! {}", err);
+            } else {
+                println!("Published a new heartbeat for {locker_id}");
+            }
+        }
+        thread::sleep(Duration::from_secs(15));
+    }
+}
 
 const REMOTE_UNLOCK: &str = "unlock";
 // const ACCESS_DENIED: &str = "access_denied";
@@ -296,23 +297,13 @@ fn run(lockers: HashMap<String, Box<dyn Locker>>, args: CliArgs) {
         }
     }
 
+    {
+        let client = client.clone();
+        let locker_ids = lockers.keys().cloned().collect();
+        thread::spawn(move || locker_heartbeat(client, locker_ids));
+    }
+
     check_mqtt(client, &lockers);
-
-    // {
-    //     let client = client.clone();
-    //     let args = args.clone();
-    //     let door = door.clone();
-    //     thread::spawn(move || check_mqtt(client, &*door, args));
-    // }
-
-    // {
-    //     let client = client.clone();
-    //     let args = args.clone();
-    //     thread::spawn(move || door_heartbeat(client, &args));
-    // }
-
-    // Wait until the tag disappears before re-scanning:
-    // let mut just_scanned = false;
 
     // let door = &*door;
     // if args.unlock {
