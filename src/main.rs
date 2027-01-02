@@ -140,53 +140,38 @@ fn main() {
     run(lockers, args);
 }
 
-// fn check_mqtt<T: Door + Send>(client: mqtt::AsyncClient, door: &Mutex<T>, args: CliArgs) {
-//     let prefix = args.get_prefix();
-//     let prefix_trailing = format!("{prefix}/");
-
-//     loop {
-//         log::info!("Running a tick of the MQTT check loop (This shouldn't happen often!)");
-//         let mqtt_queue = client.start_consuming();
-//         // We unwrap not because we need the response, but because we want to make sure
-//         // We aren't writing buggy code!
-//         client
-//             .subscribe_many(
-//                 &[
-//                     format!("{prefix_trailing}{REMOTE_UNLOCK}"),
-//                     format!("{prefix_trailing}{ACCESS_DENIED}"),
-//                 ],
-//                 &[1, 1],
-//             )
-//             .wait()
-//             .unwrap();
-//         for msg in mqtt_queue.iter() {
-//             if let Some(msg) = msg {
-//                 let topic = msg.topic().strip_prefix(&prefix_trailing);
-//                 match topic {
-//                     Some(REMOTE_UNLOCK) => {
-//                         door.lock().unwrap().access_granted();
-//                     }
-//                     Some(ACCESS_DENIED) => {
-//                         door.lock().unwrap().access_denied();
-//                     }
-//                     Some(topic) => {
-//                         log::warn!("Unknown topic: {topic}");
-//                     }
-//                     None => {
-//                         log::info!("Throwing away a message missing prefix {prefix_trailing} (should have trailing /): {}", msg.topic());
-//                     }
-//                 }
-//             } else {
-//                 // Shouldn't be necessary but who knows :shrug:
-//                 log::warn!("Reconnecting. Are we connected? {}", client.is_connected());
-//                 if let Err(err) = client.reconnect().wait() {
-//                     log::warn!("Failed to reconnect, retrying: {}", err);
-//                 }
-//                 break;
-//             }
-//         }
-//     }
-// }
+fn check_mqtt(client: mqtt::AsyncClient, lockers: &HashMap<String, Box<dyn Locker>>) {
+    loop {
+        log::info!("Running a tick of the MQTT check loop (This shouldn't happen often!)");
+        let mqtt_queue = client.start_consuming();
+        // We aren't writing buggy code!
+        for msg in mqtt_queue.iter() {
+            if let Some(msg) = msg {
+                let topic = msg.topic().strip_prefix("gk/").unwrap();
+                let (locker_id, topic) = topic.split_once('/').unwrap();
+                match topic {
+                    REMOTE_UNLOCK => {
+                        println!("unlocking {locker_id}");
+                        lockers[locker_id].unlock();
+                    }
+                    // Some(ACCESS_DENIED) => {
+                    //     door.lock().unwrap().access_denied();
+                    // }
+                    topic => {
+                        log::warn!("Unknown topic: {topic}");
+                    }
+                }
+            } else {
+                // Shouldn't be necessary but who knows :shrug:
+                log::warn!("Reconnecting. Are we connected? {}", client.is_connected());
+                if let Err(err) = client.reconnect().wait() {
+                    log::warn!("Failed to reconnect, retrying: {}", err);
+                }
+                break;
+            }
+        }
+    }
+}
 
 // fn door_heartbeat(client: mqtt::AsyncClient, args: &CliArgs) {
 //     let prefix = args.get_prefix();
@@ -202,7 +187,7 @@ fn main() {
 //     }
 // }
 
-// const REMOTE_UNLOCK: &str = "unlock";
+const REMOTE_UNLOCK: &str = "unlock";
 // const ACCESS_DENIED: &str = "access_denied";
 
 // fn check_available_tags<T: Door + Send>(
@@ -311,13 +296,7 @@ fn run(lockers: HashMap<String, Box<dyn Locker>>, args: CliArgs) {
         }
     }
 
-    let receiver = client.start_consuming();
-
-    for message in receiver.iter() {
-        if let Some(message) = message {
-            println!("Receieved MQTT message on {}", message.topic());
-        }
-    }
+    check_mqtt(client, &lockers);
 
     // {
     //     let client = client.clone();
