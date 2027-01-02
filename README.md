@@ -1,15 +1,15 @@
-# Gatekeeper Door Client
+# Gatekeeper Locker Client
 
-Door lock client for the Gatekeeper access control system.
+Locker client for the Gatekeeper access control system.
 
-Gatekeeper powers access to the doors to [Computer Science House](https://csh.rit.edu/)'s special rooms
+Gatekeeper powers access to the lockers at [Computer Science House](https://csh.rit.edu/)
 
 # Building
 
 To build this machine on target hardware,
 
 ```
-git clone https://github.com/computersciencehouse/gatekeeper-door
+git clone https://github.com/computersciencehouse/gatekeeper-locker
 apt -y install libssl-dev cmake libfreefare-dev
 cargo build --release
 ```
@@ -17,8 +17,8 @@ cargo build --release
 To download and build this project on a development machine, run the following:
 
 ```
-git clone https://github.com/stevenmirabito/gatekeeper-door.git
-cd gatekeeper-door
+git clone https://github.com/computersciencehouse/gatekeeper-locker.git
+cd gatekeeper-locker
 cargo build
 ```
 
