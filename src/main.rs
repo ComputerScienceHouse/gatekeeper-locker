@@ -1,23 +1,23 @@
 use clap::{Args, Parser};
-use gatekeeper_core::{GatekeeperReader, NfcTag, Realm, RealmType};
+// use gatekeeper_core::{GatekeeperReader, NfcTag, Realm, RealmType};
 use lazy_static::lazy_static;
 use paho_mqtt as mqtt;
-use serde::Serialize;
+// use serde::Serialize;
 use std::collections::HashMap;
 use std::panic;
 use std::path::PathBuf;
 use std::process;
-use std::sync::{Arc, Mutex};
-use std::thread;
-use std::time::{Duration, Instant};
+// use std::sync::{Arc, Mutex};
+// use std::thread;
+use std::time::Duration;
 
 mod locker;
 use crate::locker::{FakeLocker, Locker, ZuulLocker};
 
-#[derive(Serialize, Debug)]
-struct AccessRequested<'a> {
-    association: &'a str,
-}
+// #[derive(Serialize, Debug)]
+// struct AccessRequested<'a> {
+//     association: &'a str,
+// }
 
 lazy_static! {
     static ref SUPERUSERS: HashMap<String, String> = HashMap::new();
@@ -44,14 +44,14 @@ struct CliArgs {
     // public_key: String,
 
     /// Username for the MQTT server
-    // #[arg(long, env = "GK_MQTT_USERNAME", default_value = "")]
-    // mqtt_username: String,
+    #[arg(long, env = "GK_MQTT_USERNAME", default_value = "")]
+    mqtt_username: String,
     /// Password for the MQTT server
-    // #[arg(long, env = "GK_MQTT_PASSWORD", default_value = "")]
-    // mqtt_password: String,
+    #[arg(long, env = "GK_MQTT_PASSWORD", default_value = "")]
+    mqtt_password: String,
     /// Hostname for MQTT server
-    // #[arg(long, env = "GK_MQTT_SERVER")]
-    // mqtt_server: String,
+    #[arg(long, env = "GK_MQTT_SERVER")]
+    mqtt_server: String,
 
     /// Gatekeeper mobile encryption private key
     // #[arg(long, env = "GK_REALM_DOORS_MOBILE_CRYPT_PRIVATE_KEY")]
@@ -119,11 +119,13 @@ fn main() {
 
             let pin: u32 = pin.parse().expect("invalid GPIO pin");
 
-            let locker: Box<dyn Locker> = if args.simulate {
-                Box::new(FakeLocker)
-            } else {
-                Box::new(ZuulLocker::new(&args.zuul.gpio_chip, pin))
-            };
+            // let locker: Box<dyn Locker> = if args.simulate {
+            //     Box::new(FakeLocker)
+            // } else {
+            //     Box::new(ZuulLocker::new(&args.zuul.gpio_chip, pin))
+            // };
+
+            let locker: Box<dyn Locker> = Box::new(FakeLocker);
 
             (id.to_string(), locker)
         })
@@ -134,6 +136,8 @@ fn main() {
     for id in lockers.keys() {
         println!(" - {id}");
     }
+
+    run(lockers, args);
 }
 
 // fn check_mqtt<T: Door + Send>(client: mqtt::AsyncClient, door: &Mutex<T>, args: CliArgs) {
@@ -254,78 +258,97 @@ fn main() {
 //     }
 // }
 
-// fn run<T: Door + Send + 'static>(door: T, args: CliArgs) {
-//     let door = Arc::new(Mutex::new(door));
-//     let realm = Realm::new(
-//         RealmType::Door,
-//         args.auth_key.clone().into_bytes(),
-//         args.read_key.clone().into_bytes(),
-//         args.public_key.as_bytes(),
-//         args.mobile_decryption_private_key.as_bytes(),
-//         args.mobile_signing_private_key.as_bytes(),
-//         None,
-//     );
-//     let mut gatekeeper_reader = GatekeeperReader::new(args.device.clone(), realm)
-//         .ok_or("failed to get gatekeeper device")
-//         .unwrap();
+fn run(lockers: HashMap<String, Box<dyn Locker>>, args: CliArgs) {
+    // let realm = Realm::new(
+    //     RealmType::Door,
+    //     args.auth_key.clone().into_bytes(),
+    //     args.read_key.clone().into_bytes(),
+    //     args.public_key.as_bytes(),
+    //     args.mobile_decryption_private_key.as_bytes(),
+    //     args.mobile_signing_private_key.as_bytes(),
+    //     None,
+    // );
+    // let mut gatekeeper_reader = GatekeeperReader::new(args.device.clone(), realm)
+    //     .ok_or("failed to get gatekeeper device")
+    //     .unwrap();
 
-//     let client = mqtt::AsyncClient::new(args.mqtt_server.as_str()).unwrap();
-//     log::info!(
-//         "Connecting to MQTT at {} using {} : {}",
-//         args.mqtt_server,
-//         args.mqtt_username,
-//         args.mqtt_password
-//     );
-//     match client
-//         .connect(
-//             mqtt::connect_options::ConnectOptionsBuilder::new_ws()
-//                 .keep_alive_interval(Duration::from_secs(30))
-//                 .user_name(args.mqtt_username.clone())
-//                 .password(args.mqtt_password.clone())
-//                 .automatic_reconnect(Duration::from_secs(1), Duration::from_secs(30))
-//                 .ssl_options(mqtt::ssl_options::SslOptions::new())
-//                 .finalize(),
-//         )
-//         .wait()
-//     {
-//         Ok(_) => {
-//             println!("Established connection with broker!");
-//         }
-//         Err(err) => {
-//             println!("Couldn't connect to MQTT broker! {}", err);
-//         }
-//     }
+    let client = mqtt::AsyncClient::new(args.mqtt_server.as_str()).unwrap();
+    log::info!(
+        "Connecting to MQTT at {} using {} : {}",
+        args.mqtt_server,
+        args.mqtt_username,
+        args.mqtt_password
+    );
+    match client
+        .connect(
+            mqtt::connect_options::ConnectOptionsBuilder::new_ws()
+                .keep_alive_interval(Duration::from_secs(30))
+                // .user_name(args.mqtt_username.clone())
+                // .password(args.mqtt_password.clone())
+                .automatic_reconnect(Duration::from_secs(1), Duration::from_secs(30))
+                // .ssl_options(mqtt::ssl_options::SslOptions::new())
+                .finalize(),
+        )
+        .wait()
+    {
+        Ok(_) => {
+            println!("Established connection with broker!");
+        }
+        Err(err) => {
+            println!("Couldn't connect to MQTT broker! {}", err);
+        }
+    }
 
-//     {
-//         let client = client.clone();
-//         let args = args.clone();
-//         let door = door.clone();
-//         thread::spawn(move || check_mqtt(client, &*door, args));
-//     }
+    for locker_id in lockers.keys() {
+        let topic = format!("gk/{}/unlock", locker_id);
 
-//     {
-//         let client = client.clone();
-//         let args = args.clone();
-//         thread::spawn(move || door_heartbeat(client, &args));
-//     }
+        match client.subscribe(topic.clone(), 1).wait() {
+            Ok(_) => println!("Subscribed to {topic}"),
+            Err(err) => {
+                eprintln!("Failed to subscribe to {topic}: {err}");
+                process::exit(1);
+            }
+        }
+    }
 
-//     // Wait until the tag disappears before re-scanning:
-//     let mut just_scanned = false;
+    let receiver = client.start_consuming();
 
-//     let door = &*door;
-//     if args.unlock {
-//         door.lock().unwrap().access_granted();
-//         return;
-//     }
-//     loop {
-//         match check_available_tags(just_scanned, &args, &mut gatekeeper_reader, door, &client) {
-//             Ok(found_a_tag) => {
-//                 just_scanned = found_a_tag;
-//             }
-//             Err(err) => {
-//                 log::error!("Couldn't scan a tag: {err}");
-//             }
-//         }
-//         thread::sleep(Duration::from_millis(250));
-//     }
-// }
+    for message in receiver.iter() {
+        if let Some(message) = message {
+            println!("Receieved MQTT message on {}", message.topic());
+        }
+    }
+
+    // {
+    //     let client = client.clone();
+    //     let args = args.clone();
+    //     let door = door.clone();
+    //     thread::spawn(move || check_mqtt(client, &*door, args));
+    // }
+
+    // {
+    //     let client = client.clone();
+    //     let args = args.clone();
+    //     thread::spawn(move || door_heartbeat(client, &args));
+    // }
+
+    // Wait until the tag disappears before re-scanning:
+    // let mut just_scanned = false;
+
+    // let door = &*door;
+    // if args.unlock {
+    //     door.lock().unwrap().access_granted();
+    //     return;
+    // }
+    // loop {
+    //     match check_available_tags(just_scanned, &args, &mut gatekeeper_reader, door, &client) {
+    //         Ok(found_a_tag) => {
+    //             just_scanned = found_a_tag;
+    //         }
+    //         Err(err) => {
+    //             log::error!("Couldn't scan a tag: {err}");
+    //         }
+    //     }
+    //     thread::sleep(Duration::from_millis(250));
+    // }
+}
